@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  wallet       Wallet?
+}
+
+model Wallet {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @unique @db.Uuid
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetSymbol String     @default("USDC")
+  balance     Decimal    @default(0) @db.Decimal(20, 8)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deposits    Deposit[]
+  sent        Transfer[] @relation("SentTransfers")
+  received    Transfer[] @relation("ReceivedTransfers")
+
+  @@index([assetSymbol])
+}
+
+model Deposit {
+  id          String   @id @default(uuid()) @db.Uuid
+  walletId    String   @db.Uuid
+  wallet      Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  txHash      String   @unique
+  assetSymbol String
+  amount      Decimal  @db.Decimal(20, 8)
+  createdAt   DateTime @default(now())
+
+  @@index([walletId])
+}
+
+model Transfer {
+  id                String   @id @default(uuid()) @db.Uuid
+  senderWalletId    String   @db.Uuid
+  recipientWalletId String   @db.Uuid
+  senderWallet      Wallet   @relation("SentTransfers", fields: [senderWalletId], references: [id], onDelete: Restrict)
+  recipientWallet   Wallet   @relation("ReceivedTransfers", fields: [recipientWalletId], references: [id], onDelete: Restrict)
+  amount            Decimal  @db.Decimal(20, 8)
+  status            String
+  createdAt         DateTime @default(now())
+
+  @@index([senderWalletId])
+  @@index([recipientWalletId])
+}
